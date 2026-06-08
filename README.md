@@ -1,6 +1,6 @@
 # Jaishil Tally Automation Suite
 
-A professional automation suite designed to streamline data processing and reporting for Jaishil Sulphur & Chemical Industries. This tool consolidates complex Tally reports and cleans messy exported spreadsheets, drastically reducing manual data entry time.
+A professional automation suite designed to streamline data processing and reporting for Jaishil Sulphur & Chemical Industries. This tool consolidates complex Tally reports, drastically reducing manual data entry time.
 
 ## 🚀 Features
 * **Report Consolidator**: Automatically process and consolidate Tally exports including:
@@ -8,11 +8,6 @@ A professional automation suite designed to streamline data processing and repor
     * Stock Valuation Reports
     * Slurry Production Records
     * Debtors Ageing Reports
-* **Data Cleaner**: Standardizes and cleans raw Tally exports:
-    * Sales & Purchase registers
-    * Stock summaries
-    * Journal Vouchers (JV)
-    * Sundry Creditors reports
 
 ## 🛠 Tech Stack
 * **Frontend**: React.js with Tailwind CSS
@@ -21,7 +16,6 @@ A professional automation suite designed to streamline data processing and repor
 
 ## 📂 Project Structure
 * `app.py`: The main Flask server handling API requests and consolidation logic.
-* `cleaner.py`: The specialized data cleaning module for raw spreadsheet exports.
 * `Jaishil-tally-automation-suite/`: Contains the React frontend application.
 * `requirements.txt`: Project dependencies for cloud deployment.
 
@@ -36,12 +30,12 @@ This application is designed to be deployed using a split-stack architecture:
 
 ## ⚙️ How to run locally (For Development)
 1. **Backend**:
-  
+   ```bash
    pip install -r requirements.txt
    python app.py
 
 2. **Frontend**:
-
-    cd Jaishil-tally-automation-suite
-    npm install
-    npm run dev
+   ```bash
+   cd Jaishil-tally-automation-suite
+   npm install
+   npm run dev

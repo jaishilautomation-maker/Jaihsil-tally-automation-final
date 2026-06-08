@@ -6,8 +6,6 @@ import re
 import os
 import tempfile
 
-# Import your custom cleaner script
-import cleaner
 
 app = Flask(__name__)
 # Expose Content-Disposition so React can read the new file names
@@ -396,74 +394,6 @@ def handle_process():
         return jsonify({'error': str(e)}), 500
 
 
-# ==========================================
-# 4. ENDPOINT 2: DATA CLEANER (Using cleaner.py)
-# ==========================================
-@app.route('/api/clean', methods=['POST'])
-def handle_clean():
-    if 'file' not in request.files:
-        return jsonify({'error': 'No file uploaded'}), 400
-        
-    file = request.files['file']
-    if file.filename == '':
-        return jsonify({'error': 'Empty file selected'}), 400
-
-    temp_input_path = None
-    temp_output_path = None
-
-    try:
-        temp_dir = tempfile.gettempdir()
-        temp_input_path = os.path.join(temp_dir, file.filename)
-        
-        # Support both .xlsx and .xls fallback
-        base_name = re.sub(r'\.xlsx?$', '', file.filename, flags=re.IGNORECASE)
-        temp_output_path = os.path.join(temp_dir, f"{base_name}_Cleaned.xlsx")
-        
-        file.save(temp_input_path)
-
-        file_type = cleaner.detect_file_type(temp_input_path)
-        
-        raw_df, cleaned_df, changes = None, None, None
-
-        if file_type == "SALES":
-            raw_df, cleaned_df, changes = cleaner.clean_sales_file(temp_input_path)
-        elif file_type == "PURCHASE":
-            raw_df, cleaned_df, changes = cleaner.clean_purchase_file(temp_input_path)
-        elif file_type == "STOCK":
-            raw_df, cleaned_df, changes = cleaner.clean_stock_file(temp_input_path)
-        elif file_type == "JV":
-            raw_df, cleaned_df, changes = cleaner.clean_jv_file(temp_input_path)
-        elif file_type == "SUNDRY CREDITORS":
-            raw_df, cleaned_df, changes = cleaner.clean_sundry_creditors_file(temp_input_path)
-        else:
-            return jsonify({'error': 'Unrecognized File Type. Must be Sales, Purchase, Stock, JV, or Sundry Creditors.'}), 400
-
-        cleaner.save_cleaned_workbook(raw_df, cleaned_df, changes, temp_output_path, f"{file_type}_Cleaned")
-
-        with open(temp_output_path, 'rb') as f:
-            file_data = io.BytesIO(f.read())
-        file_data.seek(0)
-
-        return send_file(
-            file_data, 
-            as_attachment=True, 
-            download_name=f"{base_name}_Cleaned.xlsx", 
-            mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-        )
-
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
-
-    finally:
-        try:
-            if temp_input_path and os.path.exists(temp_input_path):
-                os.remove(temp_input_path)
-        except Exception: pass
-            
-        try:
-            if temp_output_path and os.path.exists(temp_output_path):
-                os.remove(temp_output_path)
-        except Exception: pass
 
 if __name__ == '__main__':
     app.run(debug=True, port=5000)

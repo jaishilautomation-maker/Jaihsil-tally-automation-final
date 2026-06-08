@@ -9,7 +9,6 @@ import {
   RotateCcw,
   FileSpreadsheet,
   Layers,
-  Sparkles,
 } from "lucide-react";
 
 export const Route = createFileRoute("/")({
@@ -19,68 +18,29 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "Consolidate Tally reports and clean spreadsheets in one sleek dashboard.",
+          "Consolidate Tally reports into a single, clean Excel sheet.",
       },
     ],
   }),
   component: Index,
 });
 
-type Tab = "consolidator" | "cleaner";
 type Status = "idle" | "processing" | "success" | "error";
 
-const TABS: Record<
-  Tab,
-  {
-    label: string;
-    subtitle: string;
-    endpoint: string;
-    defaultFilename: string;
-    icon: typeof Layers;
-    accent: {
-      gradient: string;
-      ring: string;
-      border: string;
-      bg: string;
-      text: string;
-      button: string;
-      glow: string;
-    };
-  }
-> = {
-  consolidator: {
-    label: "Report Consolidator",
-    subtitle: "Merge Tally reports (Profit & Loss, Debtors, Stock Valuation, or Slurry) into one clean workbook.",
-    endpoint: "http://localhost:5000/api/process",
-    defaultFilename: "Processed.xlsx",
-    icon: Layers,
-    accent: {
-      gradient: "from-indigo-500 to-blue-500",
-      ring: "ring-indigo-400/60",
-      border: "border-indigo-400/60",
-      bg: "bg-indigo-500/10",
-      text: "text-indigo-300",
-      button:
-        "bg-gradient-to-r from-indigo-500 to-blue-500 hover:from-indigo-400 hover:to-blue-400",
-      glow: "shadow-[0_0_40px_-10px_rgba(99,102,241,0.6)]",
-    },
-  },
-  cleaner: {
-    label: "Data Cleaner",
-    subtitle: "Strip noise and standardize messy spreadsheets in seconds.",
-    endpoint: "http://localhost:5000/api/clean",
-    defaultFilename: "Cleaned.xlsx",
-    icon: Sparkles,
-    accent: {
-      gradient: "from-emerald-500 to-green-500",
-      ring: "ring-emerald-400/60",
-      border: "border-emerald-400/60",
-      bg: "bg-emerald-500/10",
-      text: "text-emerald-300",
-      button:
-        "bg-gradient-to-r from-emerald-500 to-green-500 hover:from-emerald-400 hover:to-green-400",
-      glow: "shadow-[0_0_40px_-10px_rgba(16,185,129,0.6)]",
-    },
+const CONFIG = {
+  label: "Report Consolidator",
+  subtitle: "Merge Tally reports (Profit & Loss, Debtors, Stock Valuation, or Slurry) into one clean workbook.",
+  endpoint: "http://localhost:5000/api/process",
+  defaultFilename: "Processed.xlsx",
+  accent: {
+    gradient: "from-indigo-500 to-blue-500",
+    ring: "ring-indigo-400/60",
+    border: "border-indigo-400/60",
+    bg: "bg-indigo-500/10",
+    text: "text-indigo-300",
+    button:
+      "bg-gradient-to-r from-indigo-500 to-blue-500 hover:from-indigo-400 hover:to-blue-400",
+    glow: "shadow-[0_0_40px_-10px_rgba(99,102,241,0.6)]",
   },
 };
 
@@ -93,7 +53,6 @@ function extractFilename(header: string | null, fallback: string): string {
 }
 
 function Index() {
-  const [activeTab, setActiveTab] = useState<Tab>("consolidator");
   const [status, setStatus] = useState<Status>("idle");
   const [file, setFile] = useState<File | null>(null);
   const [errorMessage, setErrorMessage] = useState<string>("");
@@ -102,7 +61,7 @@ function Index() {
   const [isDragging, setIsDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const config = TABS[activeTab];
+  const config = CONFIG;
 
   const reset = useCallback(() => {
     if (downloadUrl) window.URL.revokeObjectURL(downloadUrl);
@@ -113,12 +72,6 @@ function Index() {
     setDownloadName("");
     if (inputRef.current) inputRef.current.value = "";
   }, [downloadUrl]);
-
-  const switchTab = (tab: Tab) => {
-    if (tab === activeTab) return;
-    reset();
-    setActiveTab(tab);
-  };
 
   const triggerDownload = (url: string, name: string) => {
     const a = document.createElement("a");
@@ -214,32 +167,9 @@ function Index() {
             Tally Automation Suite
           </h1>
           <p className="mx-auto mt-3 max-w-xl text-sm text-slate-400 sm:text-base">
-            Consolidate reports and clean data with one elegant workflow.
+            Consolidate reports with one elegant workflow.
           </p>
         </header>
-
-        {/* Tabs */}
-        <div className="mx-auto mb-8 grid w-full max-w-md grid-cols-2 gap-2 rounded-2xl border border-white/10 bg-slate-800/50 p-1.5 backdrop-blur-xl">
-          {(Object.keys(TABS) as Tab[]).map((tab) => {
-            const t = TABS[tab];
-            const Icon = t.icon;
-            const active = tab === activeTab;
-            return (
-              <button
-                key={tab}
-                onClick={() => switchTab(tab)}
-                className={`relative flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition-all duration-300 ${
-                  active
-                    ? `bg-gradient-to-r ${t.accent.gradient} text-white shadow-lg ${t.accent.glow}`
-                    : "text-slate-400 hover:text-slate-200"
-                }`}
-              >
-                <Icon className="h-4 w-4" />
-                {t.label}
-              </button>
-            );
-          })}
-        </div>
 
         {/* Main Card */}
         <div
@@ -367,7 +297,7 @@ function UploadArea({
   onDrop,
   onClick,
 }: {
-  accent: (typeof TABS)[Tab]["accent"];
+  accent: typeof CONFIG.accent;
   isDragging: boolean;
   onDragOver: (e: React.DragEvent) => void;
   onDragLeave: (e: React.DragEvent) => void;
