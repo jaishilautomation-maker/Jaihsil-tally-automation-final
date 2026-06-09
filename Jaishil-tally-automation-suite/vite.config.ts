@@ -5,23 +5,16 @@
 //     error logger plugins, and sandbox detection (port/host/strictPort).
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
-import { nitro } from "nitro/vite";
-import { tanstackStart } from "@tanstack/react-start/plugin/vite";
-import viteReact from "@vitejs/plugin-react";
 
 export default defineConfig({
   tanstackStart: {
     server: { entry: "server" },
     prerender: { enabled: false }, // Crucial: Disable prerendering for Vercel
   },
+  nitro: {
+    preset: "vercel", // Tell the wrapped nitro plugin to build for Vercel
+  },
   vite: {
-    plugins: [
-      tanstackStart(),
-      nitro({
-        preset: "vercel", // This tells Vercel how to run your server
-      }),
-      viteReact(),
-    ],
     server: {
       port: 8081,
     },
