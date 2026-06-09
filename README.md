@@ -47,3 +47,7 @@ This application is designed to be deployed using a split-stack architecture:
    npm run dev
    ```
    This will start the dev server on `http://localhost:8081`. By default, the frontend will connect to `http://localhost:5000` when running locally.
+
+---
+## ✍️ Author
+* **Vighnaraj Kakade**
