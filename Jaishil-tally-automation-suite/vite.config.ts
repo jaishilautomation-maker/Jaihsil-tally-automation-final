@@ -5,7 +5,7 @@
 //     error logger plugins, and sandbox detection (port/host/strictPort).
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
-import { nitro } from "nitro/vite"; // 1. Import nitro
+import { nitro } from "nitro/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
 
@@ -16,7 +16,9 @@ export default defineConfig({
   vite: {
     plugins: [
       tanstackStart(),
-      nitro(), // 2. Add nitro plugin here
+      nitro({
+        preset: "vercel", // <--- THIS IS THE FIX
+      }),
       viteReact(),
     ],
     server: {
