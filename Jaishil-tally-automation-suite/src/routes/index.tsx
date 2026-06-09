@@ -30,7 +30,7 @@ type Status = "idle" | "processing" | "success" | "error";
 const CONFIG = {
   label: "Report Consolidator",
   subtitle: "Merge Tally reports (Profit & Loss, Debtors, Stock Valuation, or Slurry) into one clean workbook.",
-  endpoint: import.meta.env.VITE_API_URL || "http://localhost:5000/api/process",
+  endpoint: `${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/process`,
   defaultFilename: "Processed.xlsx",
   accent: {
     gradient: "from-indigo-500 to-blue-500",
