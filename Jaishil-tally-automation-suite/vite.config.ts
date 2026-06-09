@@ -12,12 +12,13 @@ import viteReact from "@vitejs/plugin-react";
 export default defineConfig({
   tanstackStart: {
     server: { entry: "server" },
+    prerender: { enabled: false }, // Crucial: Disable prerendering for Vercel
   },
   vite: {
     plugins: [
       tanstackStart(),
       nitro({
-        preset: "vercel", // <--- THIS IS THE FIX
+        preset: "vercel", // This tells Vercel how to run your server
       }),
       viteReact(),
     ],
