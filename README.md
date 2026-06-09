@@ -23,19 +23,27 @@ A professional automation suite designed to streamline data processing and repor
 This application is designed to be deployed using a split-stack architecture:
 
 1. **Backend**: Deploy on **Render** (or any WSGI-compatible cloud provider).
-    * Set Start Command: `gunicorn app:app`
+    * **Start Command**: `gunicorn app:app` (or standard Python environment start)
+    * **Live URL**: `https://jaihsil-tally-automation-final.onrender.com`
+
 2. **Frontend**: Deploy on **Vercel**.
-    * Set Root Directory: `Jaishil-tally-automation-suite`
-    * Environment Variable: Ensure `REACT_APP_API_URL` is pointed to your live Render backend URL.
+    * **Root Directory**: `Jaishil-tally-automation-suite`
+    * **Framework Preset**: Set to `Other` or `Vite` (Do NOT use `Flask`, which is Vercel's default auto-detect for the root repository).
+    * **Environment Variable**: 
+      * Add `VITE_API_URL` set to your live Render backend URL: `https://jaihsil-tally-automation-final.onrender.com`
 
 ## ⚙️ How to run locally (For Development)
 1. **Backend**:
    ```bash
    pip install -r requirements.txt
    python app.py
+   ```
+   This will start the Flask server on `http://localhost:5000`.
 
 2. **Frontend**:
    ```bash
    cd Jaishil-tally-automation-suite
    npm install
    npm run dev
+   ```
+   This will start the dev server on `http://localhost:8081`. By default, the frontend will connect to `http://localhost:5000` when running locally.
