@@ -285,58 +285,219 @@ def process_stock(workbook, sheet):
 
 def process_slurry(workbook, sheet):
     from openpyxl.styles import Font, PatternFill, Border, Side
-    totals = {}
-    kg_items = ["DS 10-Sodium Ligno Sulphonate (New)", "Gujmol DN", "CHINA CLAY", "Solvo Brown CRV"]
-
-    for row in sheet.iter_rows(min_row=1, max_row=sheet.max_row, values_only=True):
-        particular = unit = None
-        quantity = 0.0
+    
+    # 1. Locate the columns dynamically
+    col_particulars = 1 # default
+    col_inwards = 6 # default
+    col_outwards = 7 # default
+    
+    for row in sheet.iter_rows(min_row=1, max_row=20, values_only=True):
+        row_strings = [str(x).lower().strip() if x else "" for x in row]
+        if "particulars" in row_strings:
+            col_particulars = row_strings.index("particulars")
+        if "inwards" in row_strings:
+            col_inwards = row_strings.index("inwards")
+        if "outwards" in row_strings:
+            col_outwards = row_strings.index("outwards")
+            
+    # 2. Find start row (after header row)
+    start_row = 1
+    for idx, row in enumerate(sheet.iter_rows(min_row=1, max_row=20, values_only=True), 1):
+        row_strings = [str(x).lower().strip() if x else "" for x in row]
+        if "particulars" in row_strings:
+            start_row = idx + 2 # Skip the main header row and the "Quantity" row under it
+            break
+            
+    # 3. Parse products
+    main_totals = {}
+    sub_totals = {}
+    kg_items = [
+        "DS 10-Sodium Ligno Sulphonate (New)", 
+        "Gujmol DN", 
+        "CHINA CLAY", 
+        "Solvo Brown CRV",
+        "BORRESPERSE N.A. (NEW)",
+        "JSC22",
+        "JSC27",
+        "Gujmol DN Powder"
+    ]
+    
+    for row in sheet.iter_rows(min_row=start_row, max_row=sheet.max_row, values_only=True):
+        if len(row) <= max(col_particulars, col_inwards, col_outwards):
+            continue
+            
+        particular_val = row[col_particulars]
+        if not particular_val or not isinstance(particular_val, str):
+            continue
+            
+        particular = particular_val.strip()
+        # Filter out rows that are column headers, section dividers, or vouchers
+        if particular.lower() in ['date', 'particulars', 'vch type', 'vch no.', 'inwards', 'outwards', 'quantity', 'grand total', 'total']:
+            continue
+        if particular.startswith("SL/") or "Slurry Production" in particular:
+            continue
+            
+        # Determine quantity and which column it came from
+        inwards_val = row[col_inwards]
+        outwards_val = row[col_outwards]
         
-        for val in row:
-            if isinstance(val, str):
-                val_str = val.strip()
-                if not val_str or val_str.lower() in ['date', 'particulars', 'vch type', 'vch no.', 'inwards', 'outwards', 'quantity']: continue
-                if val_str.startswith("SL/") or "Slurry Production" in val_str: continue
-                if re.search(r'\d{1,2}[/-][A-Za-z]+[/-]\d{2,4}', val_str): continue
-                if re.match(r'^[\d\.,]+\s*(kgs?|tons?|mt)?$', val_str, re.IGNORECASE): continue
-                particular = val_str
-                break 
-                
-        for val in row:
-            if val is None: continue
-            if isinstance(val, (int, float)):
-                quantity = float(val)
-                break
-            val_str = str(val).strip().lower().replace(',', '')
+        is_main = False
+        raw_qty = None
+        
+        if inwards_val is not None:
+            raw_qty = inwards_val
+            is_main = True
+        elif outwards_val is not None:
+            raw_qty = outwards_val
+            is_main = False
+            
+        if raw_qty is None:
+            continue
+            
+        # Parse quantity and unit
+        quantity = 0.0
+        unit = None
+        if isinstance(raw_qty, (int, float)):
+            quantity = float(raw_qty)
+        else:
+            val_str = str(raw_qty).strip().lower().replace(',', '')
             match = re.match(r"^([-+]?\d*\.\d+|\d+)\s*(kgs?|tons?|mt)?$", val_str)
             if match:
-                quantity, unit = float(match.group(1)), match.group(2)
-                break
+                quantity = float(match.group(1))
+                unit = match.group(2)
                 
-        if particular and quantity > 0:
-            if unit in ['kg', 'kgs'] or any(kg_item in particular for kg_item in kg_items): quantity = quantity / 1000.0
-            if particular in totals: totals[particular] += quantity
-            else: totals[particular] = quantity
+        if quantity <= 0:
+            continue
+            
+        # Convert kgs to tons (MT)
+        if unit in ['kg', 'kgs'] or any(kg_item in particular for kg_item in kg_items):
+            quantity = quantity / 1000.0
+            
+        # Add to corresponding dictionary
+        if is_main:
+            if particular in main_totals:
+                main_totals[particular] += quantity
+            else:
+                main_totals[particular] = quantity
+        else:
+            if particular in sub_totals:
+                sub_totals[particular] += quantity
+            else:
+                sub_totals[particular] = quantity
 
-    if "Summary" in workbook.sheetnames: del workbook["Summary"] 
-    summary_sheet = workbook.create_sheet("Summary")
+    # 4. Generate the Summary sheet
+    if "Summary" in workbook.sheetnames:
+        del workbook["Summary"]
+    summary_sheet = workbook.create_sheet("Summary", 0) # Place it first
+    
+    # Styles
+    font_title = Font(name="Calibri", size=14, bold=True)
+    font_section = Font(name="Calibri", size=12, bold=True)
+    font_header = Font(name="Calibri", size=11, bold=True)
+    font_bold = Font(name="Calibri", size=11, bold=True)
+    font_regular = Font(name="Calibri", size=11)
+    
+    fill_header = PatternFill(start_color="FFF2CC", end_color="FFF2CC", fill_type="solid") # Soft yellow
+    fill_total = PatternFill(start_color="FFE699", end_color="FFE699", fill_type="solid")  # Darker soft yellow/gold
+    
+    border_thin = Border(
+        left=Side(style='thin', color='BFBFBF'), 
+        right=Side(style='thin', color='BFBFBF'), 
+        top=Side(style='thin', color='BFBFBF'), 
+        bottom=Side(style='thin', color='BFBFBF')
+    )
+    border_total = Border(
+        left=Side(style='thin', color='000000'), 
+        right=Side(style='thin', color='000000'), 
+        top=Side(style='thin', color='000000'), 
+        bottom=Side(style='double', color='000000') # Standard accounting double underline
+    )
 
-    thin, yellow, bold = Border(left=Side(style='thin'), right=Side(style='thin'), top=Side(style='thin'), bottom=Side(style='thin')), PatternFill(start_color="FFFF00", end_color="FFFF00", fill_type="solid"), Font(bold=True)
-    summary_sheet.cell(row=1, column=1, value="Particulars").font = summary_sheet.cell(row=1, column=2, value="Total Quantity (MT)").font = bold
-    write_row, grand_total = 2, 0.0
-
-    for item_name, total_qty in totals.items():
-        summary_sheet.cell(row=write_row, column=1, value=item_name).border = summary_sheet.cell(row=write_row, column=2, value=round(total_qty, 3)).border = thin
-        if "Sulphur 80% WDG" not in item_name: grand_total += total_qty
+    # Title
+    summary_sheet.cell(row=1, column=1, value="Slurry Production Summary").font = font_title
+    summary_sheet.row_dimensions[1].height = 25
+    
+    write_row = 3
+    
+    # --- TABLE 1: MAIN PRODUCTS ---
+    summary_sheet.cell(row=write_row, column=1, value="Main Product Summary").font = font_section
+    write_row += 1
+    
+    h1 = summary_sheet.cell(row=write_row, column=1, value="Particulars")
+    h2 = summary_sheet.cell(row=write_row, column=2, value="Total Quantity (MT)")
+    h1.font = h2.font = font_header
+    h1.fill = h2.fill = fill_header
+    h1.border = h2.border = border_thin
+    write_row += 1
+    
+    main_start_row = write_row
+    for item_name, total_qty in sorted(main_totals.items()):
+        c1 = summary_sheet.cell(row=write_row, column=1, value=item_name)
+        c2 = summary_sheet.cell(row=write_row, column=2, value=round(total_qty, 4))
+        c1.font = c2.font = font_regular
+        c1.border = c2.border = border_thin
+        c2.number_format = '#,##0.000'
         write_row += 1
+        
+    main_end_row = write_row - 1
+    
+    # Main Total Row
+    c_tot_label = summary_sheet.cell(row=write_row, column=1, value="Total Main Products")
+    c_tot_label.font = font_bold
+    c_tot_label.border = border_total
+    c_tot_label.fill = fill_total
+    
+    if main_end_row >= main_start_row:
+        c_tot_val = summary_sheet.cell(row=write_row, column=2, value=f"=SUM(B{main_start_row}:B{main_end_row})")
+    else:
+        c_tot_val = summary_sheet.cell(row=write_row, column=2, value=0.0)
+    c_tot_val.font = font_bold
+    c_tot_val.border = border_total
+    c_tot_val.fill = fill_total
+    c_tot_val.number_format = '#,##0.000'
+    
+    write_row += 3 # Leave space between tables
+    
+    # --- TABLE 2: SUB PRODUCTS ---
+    summary_sheet.cell(row=write_row, column=1, value="Sub Product Summary (Ingredients / Raw Materials)").font = font_section
+    write_row += 1
+    
+    h1 = summary_sheet.cell(row=write_row, column=1, value="Particulars")
+    h2 = summary_sheet.cell(row=write_row, column=2, value="Total Quantity (MT)")
+    h1.font = h2.font = font_header
+    h1.fill = h2.fill = fill_header
+    h1.border = h2.border = border_thin
+    write_row += 1
+    
+    sub_start_row = write_row
+    for item_name, total_qty in sorted(sub_totals.items()):
+        c1 = summary_sheet.cell(row=write_row, column=1, value=item_name)
+        c2 = summary_sheet.cell(row=write_row, column=2, value=round(total_qty, 4))
+        c1.font = c2.font = font_regular
+        c1.border = c2.border = border_thin
+        c2.number_format = '#,##0.000'
+        write_row += 1
+        
+    sub_end_row = write_row - 1
+    
+    # Sub Total Row
+    c_tot_label_sub = summary_sheet.cell(row=write_row, column=1, value="Total Sub Products")
+    c_tot_label_sub.font = font_bold
+    c_tot_label_sub.border = border_total
+    c_tot_label_sub.fill = fill_total
+    
+    if sub_end_row >= sub_start_row:
+        c_tot_val_sub = summary_sheet.cell(row=write_row, column=2, value=f"=SUM(B{sub_start_row}:B{sub_end_row})")
+    else:
+        c_tot_val_sub = summary_sheet.cell(row=write_row, column=2, value=0.0)
+    c_tot_val_sub.font = font_bold
+    c_tot_val_sub.border = border_total
+    c_tot_val_sub.fill = fill_total
+    c_tot_val_sub.number_format = '#,##0.000'
 
-    c_tot_label = summary_sheet.cell(row=write_row, column=1, value="Total")
-    c_tot_label.font, c_tot_label.border = bold, thin
-    c_tot_val = summary_sheet.cell(row=write_row, column=2, value=round(grand_total, 4))
-    c_tot_val.font, c_tot_val.fill, c_tot_val.border = bold, yellow, thin
-    c_tot_unit = summary_sheet.cell(row=write_row, column=3, value="MT")
-    c_tot_unit.font, c_tot_unit.fill, c_tot_unit.border = bold, yellow, thin
-    summary_sheet.column_dimensions['A'].width, summary_sheet.column_dimensions['B'].width = 40, 25
+    # Auto-adjust column widths
+    summary_sheet.column_dimensions['A'].width = 45
+    summary_sheet.column_dimensions['B'].width = 25
 
 
 # ==========================================
